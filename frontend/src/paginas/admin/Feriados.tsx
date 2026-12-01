@@ -8,6 +8,7 @@ import {
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, mensagemDe } from '../../api';
 import { useErrosDeCampo } from '../../componentes/errosDeCampo';
+import { ModalConfirmar } from '../../componentes/ModalConfirmar';
 import { useToast } from '../../toast/contexto';
 import { anoAtual, dataCurta, diaDaSemana, diaMes } from '../../datas';
 
@@ -189,14 +190,10 @@ export function Feriados() {
     }
   }
 
+  const [aExcluir, setAExcluir] = useState<Feriado | null>(null);
+
   async function excluir(feriado: Feriado) {
-    if (
-      !window.confirm(
-        `Excluir o feriado ${feriado.descricao} (${dataCurta(feriado.data)})? A data volta a aceitar reservas.`,
-      )
-    ) {
-      return;
-    }
+    setAExcluir(null);
     try {
       await api(`/feriados/${feriado.id}`, { metodo: 'DELETE' });
       atualizar((lista) => lista.filter((f) => f.id !== feriado.id));
@@ -208,6 +205,16 @@ export function Feriados() {
 
   return (
     <div className="pagina pagina-media">
+      {aExcluir && (
+        <ModalConfirmar
+          titulo="Excluir feriado?"
+          texto={`Excluir o feriado ${aExcluir.descricao} (${dataCurta(aExcluir.data)})? A data volta a aceitar reservas.`}
+          confirmar="Excluir feriado"
+          perigo
+          aoConfirmar={() => void excluir(aExcluir)}
+          aoVoltar={() => setAExcluir(null)}
+        />
+      )}
       <div className="pilha-curta">
         <div className="pagina-topo">
           <h1 className="titulo-pagina">Feriados</h1>
@@ -303,7 +310,7 @@ export function Feriados() {
                 <button
                   type="button"
                   className="botao-excluir"
-                  onClick={() => void excluir(feriado)}
+                  onClick={() => setAExcluir(feriado)}
                 >
                   Excluir
                 </button>

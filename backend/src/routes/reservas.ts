@@ -1,12 +1,11 @@
 import {
-  ANTECEDENCIA_MAX,
-  ANTECEDENCIA_MIN,
   cancelamentoSchema,
   disponibilidadeQuerySchema,
   idSchema,
   novaReservaSchema,
   turnoJaComecou,
   type Reserva,
+  type Turno,
   type VeiculoDisponivel,
 } from '@gve/shared';
 import { Router } from 'express';
@@ -34,13 +33,16 @@ function erroFeriado(): ErroApi {
   return new ErroApi(422, 'DATA_FERIADO', 'Não há reservas em feriados. Escolha outra data.');
 }
 
-/** Recusa a data que está fora da janela (RN02, RN03) ou é feriado (RN11). */
-async function validarData(data: string): Promise<void> {
+/** Recusa a data fora da janela (RN02, RN03), o turno de hoje que já começou ou o feriado (RN11). */
+async function validarData(data: string, turno?: Turno): Promise<void> {
   if (!dentroDaJanela(data)) {
+    throw new ErroApi(422, 'DATA_FORA_DA_JANELA', 'Escolha uma data de hoje até 7 dias à frente.');
+  }
+  if (turno && turnoJaComecou(data, turno)) {
     throw new ErroApi(
       422,
-      'DATA_FORA_DA_JANELA',
-      `Escolha uma data entre ${ANTECEDENCIA_MIN} e ${ANTECEDENCIA_MAX} dias a partir de hoje.`,
+      'TURNO_JA_COMECOU',
+      'Esse turno já começou. Escolha outro turno ou data.',
     );
   }
   if ((await feriadosEntre([data])).has(data)) {
@@ -48,7 +50,7 @@ async function validarData(data: string): Promise<void> {
   }
 }
 
-/** Datas da janela (D+5 a D+7) que não são feriado. */
+/** Datas da janela (hoje a D+7) que não são feriado. */
 rotasReservas.get('/datas-permitidas', async (_req, res) => {
   const janela = janelaDeDatas();
   const feriados = await feriadosEntre(janela);
@@ -58,7 +60,7 @@ rotasReservas.get('/datas-permitidas', async (_req, res) => {
 /** Veículos ativos e se estão ocupados na data/turno (RF07). */
 rotasReservas.get('/disponibilidade', async (req, res) => {
   const { data, turno } = disponibilidadeQuerySchema.parse(req.query);
-  await validarData(data);
+  await validarData(data, turno);
 
   const [veiculos, ocupadas] = await Promise.all([
     prisma.veiculo.findMany({
@@ -80,7 +82,7 @@ rotasReservas.get('/disponibilidade', async (req, res) => {
 /** Cria a reserva (RF06). 409 se o veículo já está ocupado; 422 se fere alguma regra. */
 rotasReservas.post('/', async (req, res) => {
   const entrada = novaReservaSchema.parse(req.body);
-  await validarData(entrada.data);
+  await validarData(entrada.data, entrada.turno);
 
   const veiculo = await prisma.veiculo.findUnique({
     where: { id: entrada.veiculoId },

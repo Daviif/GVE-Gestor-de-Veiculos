@@ -1594,6 +1594,11 @@ button:focus-visible,
   cursor: pointer;
 }
 
+.turno-cartao:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .turno-cartao.ativo {
   border-color: var(--azul);
   background: var(--azul);

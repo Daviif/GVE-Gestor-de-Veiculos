@@ -2,6 +2,7 @@ import {
   dentroDaJanela,
   ROTULO_TURNO,
   TURNOS,
+  turnoJaComecou,
   type ReservaAgenda,
   type RespostaAgenda,
   type Turno,
@@ -155,8 +156,9 @@ export function Agenda() {
   const reservaDe = (v: VeiculoAgenda, dia: string, turno: Turno) =>
     reservaPorCelula.get(`${v.id}|${dia}|${turno}`);
 
-  /** RN02, RN11: só dentro da janela de reserva e fora de feriado (a API confere de novo). */
-  const podeReservar = (dia: string) => dentroDaJanela(dia, hoje) && !feriadoPorDia.has(dia);
+  /** RN02, RN03, RN11: só na janela de reserva, em turno que não começou e fora de feriado (a API confere de novo). */
+  const podeReservar = (dia: string, turno: Turno) =>
+    dentroDaJanela(dia, hoje) && !turnoJaComecou(dia, turno) && !feriadoPorDia.has(dia);
 
   /** Leva para a nova reserva já no passo 2, com data, turno e veículo escolhidos. */
   function reservar(v: VeiculoAgenda, dia: string, turno: Turno) {
@@ -328,7 +330,7 @@ export function Agenda() {
                                 {primeiroNome(reserva.usuario.nome)}
                               </button>
                             ) : (
-                              podeReservar(dia) && (
+                              podeReservar(dia, turno) && (
                                 <button
                                   type="button"
                                   className="agenda-livre"
@@ -412,7 +414,7 @@ export function Agenda() {
                           </div>
                           <div className="agenda-faixa-destino">{reserva.destino}</div>
                         </div>
-                      ) : podeReservar(diaMovel) ? (
+                      ) : podeReservar(diaMovel, turno) ? (
                         <button
                           type="button"
                           className="agenda-faixa-livre"

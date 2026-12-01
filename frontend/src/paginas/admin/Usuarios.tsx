@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { api, mensagemDe } from '../../api';
 import { useSessao } from '../../auth/contexto';
 import { useErrosDeCampo } from '../../componentes/errosDeCampo';
+import { ModalConfirmar } from '../../componentes/ModalConfirmar';
 import { useToast } from '../../toast/contexto';
 
 const ROTULO_PERFIL: Record<(typeof PERFIS)[number], string> = {
@@ -173,14 +174,14 @@ export function Usuarios() {
     );
   }, [usuarios, busca]);
 
+  const [pedido, setPedido] = useState<{
+    tipo: 'desativar' | 'senha';
+    usuario: Usuario;
+  } | null>(null);
+
   async function mudarSituacao(usuario: Usuario) {
+    setPedido(null);
     const ativo = !usuario.ativo;
-    if (
-      !ativo &&
-      !window.confirm(`Desativar o acesso de ${usuario.nome}? As sessões abertas serão encerradas.`)
-    ) {
-      return;
-    }
     setOcupado(usuario.id);
     try {
       const r = await api<{ usuario: Usuario }>(`/usuarios/${usuario.id}/situacao`, {
@@ -197,7 +198,7 @@ export function Usuarios() {
   }
 
   async function redefinirSenha(usuario: Usuario) {
-    if (!window.confirm(`Gerar uma nova senha provisória para ${usuario.nome}?`)) return;
+    setPedido(null);
     setOcupado(usuario.id);
     try {
       const r = await api<{ senhaProvisoria: string }>(`/usuarios/${usuario.id}/redefinir-senha`, {
@@ -214,6 +215,25 @@ export function Usuarios() {
 
   return (
     <div className="pagina pagina-media">
+      {pedido?.tipo === 'senha' && (
+        <ModalConfirmar
+          titulo="Redefinir senha?"
+          texto={`Gerar uma nova senha provisória para ${pedido.usuario.nome}?`}
+          confirmar="Gerar nova senha"
+          aoConfirmar={() => void redefinirSenha(pedido.usuario)}
+          aoVoltar={() => setPedido(null)}
+        />
+      )}
+      {pedido?.tipo === 'desativar' && (
+        <ModalConfirmar
+          titulo="Desativar usuário?"
+          texto={`Desativar o acesso de ${pedido.usuario.nome}? As sessões abertas serão encerradas.`}
+          confirmar="Desativar"
+          perigo
+          aoConfirmar={() => void mudarSituacao(pedido.usuario)}
+          aoVoltar={() => setPedido(null)}
+        />
+      )}
       <div className="pagina-topo">
         <h1 className="titulo-pagina">Usuários</h1>
         <button
@@ -319,7 +339,7 @@ export function Usuarios() {
                     type="button"
                     className="botao-borda botao-pequeno"
                     disabled={ocupado === usuario.id}
-                    onClick={() => void redefinirSenha(usuario)}
+                    onClick={() => setPedido({ tipo: 'senha', usuario })}
                   >
                     Redefinir senha
                   </button>
@@ -327,7 +347,11 @@ export function Usuarios() {
                     type="button"
                     className="botao-borda botao-pequeno"
                     disabled={ocupado === usuario.id}
-                    onClick={() => void mudarSituacao(usuario)}
+                    onClick={() =>
+                      usuario.ativo
+                        ? setPedido({ tipo: 'desativar', usuario })
+                        : void mudarSituacao(usuario)
+                    }
                   >
                     {usuario.ativo ? 'Desativar' : 'Reativar'}
                   </button>

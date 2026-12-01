@@ -1,14 +1,14 @@
 import request from 'supertest';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { criarApp } from '../src/app';
-import { janelaDeDatas, paraDataBanco, travarDatas } from '../src/datas';
+import { hojeEmSaoPaulo, paraDataBanco, somarDias, travarDatas } from '../src/datas';
 import { prisma } from '../src/db';
 import { gerarHashSenha } from '../src/seguranca/senha';
 
 const app = criarApp();
 
 const SENHA = 'senha-boa-123';
-const [DATA1] = janelaDeDatas();
+const DATA1 = somarDias(hojeEmSaoPaulo(), 5); // dia futuro, qualquer que seja a hora do teste
 
 /** Cria o usuário e devolve um agente já logado. */
 async function entrarComo(perfil: 'ADMINISTRADOR' | 'SERVIDOR' = 'ADMINISTRADOR') {
