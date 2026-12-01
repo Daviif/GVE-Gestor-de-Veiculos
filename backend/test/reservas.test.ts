@@ -8,8 +8,9 @@ import { gerarHashSenha } from '../src/seguranca/senha';
 const app = criarApp();
 
 const SENHA = 'senha-boa-123';
-const [DATA1, DATA2, DATA3] = janelaDeDatas(); // D+5, D+6, D+7
-const DATA_FORA = somarDias(hojeEmSaoPaulo(), 2); // D+2, antes da janela
+// D+5, D+6, D+7: dias futuros, para o horário do teste não importar.
+const [DATA1, DATA2] = [5, 6].map((d) => somarDias(hojeEmSaoPaulo(), d));
+const DATA_FORA = somarDias(hojeEmSaoPaulo(), 8); // D+8, depois da janela
 
 interface OpcoesUsuario {
   nome?: string;
@@ -58,14 +59,15 @@ describe('GET /reservas/datas-permitidas', () => {
     expect(resposta.status).toBe(401);
   });
 
-  it('devolve D+5 a D+7 e tira os feriados', async () => {
+  it('devolve de hoje a D+7 e tira os feriados', async () => {
     await prisma.feriado.create({
       data: { data: paraDataBanco(DATA2!), descricao: 'Feriado teste', abrangencia: 'NACIONAL' },
     });
     const { agente } = await entrarLogado();
     const resposta = await agente.get('/api/v1/reservas/datas-permitidas');
     expect(resposta.status).toBe(200);
-    expect(resposta.body.datas).toEqual([DATA1, DATA3]);
+    expect(resposta.body.datas).toEqual(janelaDeDatas().filter((d) => d !== DATA2));
+    expect(resposta.body.datas).toHaveLength(7);
   });
 });
 
@@ -180,7 +182,7 @@ describe('regras da nova reserva', () => {
   const reservar = (agente: ReturnType<typeof request.agent>, corpo: object) =>
     agente.post('/api/v1/reservas').send(corpo);
 
-  it('janela: aceita D+5 e D+7, recusa D+4 e D+8 (RN02)', async () => {
+  it('janela: aceita D+1 e D+7, recusa ontem e D+8 (RN02)', async () => {
     const { agente } = await entrarLogado();
     const veiculo = await criarVeiculo('AAA1A11');
     const corpo = (dias: number) => ({
@@ -190,13 +192,35 @@ describe('regras da nova reserva', () => {
       destino: 'Escola X',
     });
 
-    for (const dias of [4, 8]) {
+    for (const dias of [-1, 8]) {
       const resposta = await reservar(agente, corpo(dias));
       expect(resposta.status, `D+${dias}`).toBe(422);
       expect(resposta.body.erro.codigo).toBe('DATA_FORA_DA_JANELA');
     }
-    for (const dias of [5, 7]) {
+    for (const dias of [1, 7]) {
       expect((await reservar(agente, corpo(dias))).status, `D+${dias}`).toBe(201);
+    }
+  });
+
+  it('hoje: recusa o turno que já começou e aceita o que ainda não (RN05)', async () => {
+    // 11h em Brasília: a manhã (7h) já começou, a tarde (13h) não.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${HOJE}T14:00:00Z`) });
+    try {
+      const { agente } = await entrarLogado();
+      const veiculo = await criarVeiculo('AAA1A11');
+      const corpo = (turno: string) => ({
+        data: HOJE,
+        turno,
+        veiculoId: veiculo.id,
+        destino: 'Escola X',
+      });
+
+      const manha = await reservar(agente, corpo('MATUTINO'));
+      expect(manha.status).toBe(422);
+      expect(manha.body.erro.codigo).toBe('TURNO_JA_COMECOU');
+      expect((await reservar(agente, corpo('VESPERTINO'))).status).toBe(201);
+    } finally {
+      vi.useRealTimers();
     }
   });
 
@@ -228,7 +252,7 @@ describe('regras da nova reserva', () => {
   });
 
   it('aceita sábado e domingo; só o feriado cadastrado bloqueia (RN11)', async () => {
-    // Segunda, 19/10/2026, 9h em Brasília: a janela é sáb 24, dom 25 e seg 26.
+    // Segunda, 19/10/2026, 9h em Brasília: a janela vai de seg 19 a seg 26 (inclui sáb 24 e dom 25).
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-10-19T12:00:00Z'));
     try {
@@ -245,7 +269,15 @@ describe('regras da nova reserva', () => {
       });
 
       const permitidas = await agente.get('/api/v1/reservas/datas-permitidas').expect(200);
-      expect(permitidas.body.datas).toEqual(['2026-10-24', '2026-10-25']);
+      expect(permitidas.body.datas).toEqual([
+        '2026-10-19',
+        '2026-10-20',
+        '2026-10-21',
+        '2026-10-22',
+        '2026-10-23',
+        '2026-10-24',
+        '2026-10-25',
+      ]);
 
       expect((await reservar(agente, corpo('2026-10-24'))).status, 'sábado').toBe(201);
       expect((await reservar(agente, corpo('2026-10-25'))).status, 'domingo').toBe(201);

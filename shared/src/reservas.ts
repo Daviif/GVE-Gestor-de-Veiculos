@@ -72,11 +72,13 @@ export function situacaoDaReserva(
 
 export const DESTINO_MAX = 200;
 
-/** RN02: a reserva é feita de 5 a 7 dias à frente. */
-export const ANTECEDENCIA_MIN = 5;
+/** RN02, RN03: a reserva é feita de hoje até 7 dias à frente (turno que já começou não vale:
+ *  ver `turnoJaComecou`). A API valida; a agenda usa para mostrar "+ reservar" só nas células
+ *  em que a reserva é permitida. */
+export const ANTECEDENCIA_MIN = 0;
 export const ANTECEDENCIA_MAX = 7;
 
-/** As datas da janela de reserva (RN02, D+5 a D+7), como 'YYYY-MM-DD'. */
+/** As datas da janela de reserva (RN02, de hoje a D+7), como 'YYYY-MM-DD'. */
 export function janelaDeDatas(hoje: string = hojeEmSaoPaulo()): string[] {
   const datas: string[] = [];
   for (let d = ANTECEDENCIA_MIN; d <= ANTECEDENCIA_MAX; d++) datas.push(somarDias(hoje, d));
