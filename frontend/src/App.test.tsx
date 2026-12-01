@@ -259,7 +259,6 @@ describe('Minhas reservas', () => {
   });
 
   it('RC10: o botão "Cancelar" fica desabilitado enquanto a requisição anda', async () => {
-    vi.stubGlobal('confirm', () => true);
     let responder: (r: Response) => void = () => {};
     const reserva = {
       id: 1,
@@ -280,6 +279,8 @@ describe('Minhas reservas', () => {
       name: /^Cancelar reserva de /,
     });
     fireEvent.click(botao);
+    const modal = await screen.findByRole('dialog', { name: 'Cancelar reserva?' });
+    fireEvent.click(within(modal).getByRole('button', { name: 'Cancelar reserva' }));
     await waitFor(() => expect(botao.disabled).toBe(true));
     fireEvent.click(botao);
     expect(fetch.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1);
@@ -363,7 +364,6 @@ describe('Feriados', () => {
   };
 
   it('lista os feriados do ano e exclui com confirmação', async () => {
-    vi.stubGlobal('confirm', () => true);
     const fetch = simularApi({
       'GET /auth/me': () => json(200, { usuario: admin }),
       [`GET /feriados?ano=${ANO}`]: () =>
@@ -377,6 +377,8 @@ describe('Feriados', () => {
     expect(item.textContent).toContain('2 reservas ativas');
 
     fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
+    const modal = await screen.findByRole('dialog', { name: 'Excluir feriado?' });
+    fireEvent.click(within(modal).getByRole('button', { name: 'Excluir feriado' }));
     expect(await screen.findByText('Feriado excluído.')).toBeTruthy();
     expect(screen.queryByRole('listitem', { name: /Natal/ })).toBeNull();
     expect(fetch).toHaveBeenCalledWith('/api/v1/feriados/1', expect.anything());

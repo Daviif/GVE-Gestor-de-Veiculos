@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { api, mensagemDe } from '../api';
 import { useSessao } from '../auth/contexto';
+import { ModalConfirmar } from '../componentes/ModalConfirmar';
 import { dataComSemana } from '../datas';
 import { useToast } from '../toast/contexto';
 
@@ -89,14 +90,10 @@ export function MinhasReservas() {
     return { proximas, anteriores };
   }, [reservas]);
 
+  const [aCancelar, setACancelar] = useState<Reserva | null>(null);
+
   async function cancelar(reserva: Reserva) {
-    if (
-      !window.confirm(
-        `Cancelar a reserva de ${reserva.veiculo.placa} em ${dataComSemana(reserva.data)}?`,
-      )
-    ) {
-      return;
-    }
+    setACancelar(null);
     setCancelando(reserva.id);
     try {
       const r = await api<{ reserva: Reserva }>(`/reservas/${reserva.id}/cancelar`, {
@@ -114,6 +111,16 @@ export function MinhasReservas() {
 
   return (
     <div className="pagina pagina-media">
+      {aCancelar && (
+        <ModalConfirmar
+          titulo="Cancelar reserva?"
+          texto={`Cancelar a reserva de ${aCancelar.veiculo.placa} em ${dataComSemana(aCancelar.data)}?`}
+          confirmar="Cancelar reserva"
+          perigo
+          aoConfirmar={() => void cancelar(aCancelar)}
+          aoVoltar={() => setACancelar(null)}
+        />
+      )}
       <div className="pagina-topo">
         <div>
           <div className="so-desktop texto-suave">Olá, {primeiroNome}</div>
@@ -148,7 +155,7 @@ export function MinhasReservas() {
                 key={r.id}
                 reserva={r}
                 cancelando={cancelando === r.id}
-                aoCancelar={cancelar}
+                aoCancelar={setACancelar}
               />
             ))}
           </ul>
