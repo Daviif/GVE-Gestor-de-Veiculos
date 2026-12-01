@@ -1,4 +1,4 @@
-import { ANTECEDENCIA_MIN, type UsuarioSessao } from '@gve/shared';
+import { ANTECEDENCIA_MAX, TURNOS, turnoJaComecou, type UsuarioSessao } from '@gve/shared';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -131,7 +131,7 @@ describe('Agenda da frota', () => {
   });
 
   it('"+ reservar" leva à nova reserva já no passo 2, com data, turno e veículo', async () => {
-    const alvo = somarDias(hoje, ANTECEDENCIA_MIN);
+    const alvo = somarDias(hoje, ANTECEDENCIA_MAX);
     const fetch = simular((_metodo, caminho) => {
       if (caminho === '/auth/me') return json(200, { usuario: ana });
       if (caminho.startsWith('/agenda?')) return agendaDeQualquerSemana(caminho);
@@ -144,7 +144,7 @@ describe('Agenda da frota', () => {
     abrir('/agenda');
     await screen.findByRole('table', { name: 'Agenda semanal' });
 
-    // O primeiro dia reservável (D+5) pode cair na semana seguinte.
+    // O último dia reservável (D+7) pode cair na semana seguinte.
     if (inicioDaSemana(alvo) !== inicio) {
       fireEvent.click(screen.getByRole('button', { name: 'Próxima semana' }));
     }
@@ -162,7 +162,7 @@ describe('Agenda da frota', () => {
     );
   });
 
-  it('oferece "+ reservar" só nos 3 dias de D+5 a D+7 (2 turnos cada), somando as duas semanas', async () => {
+  it('oferece "+ reservar" de hoje a D+7 (2 turnos cada, menos os de hoje que já começaram), somando as duas semanas', async () => {
     simularAgenda();
     abrir('/agenda');
     await screen.findByRole('table', { name: 'Agenda semanal' });
@@ -178,8 +178,10 @@ describe('Agenda da frota', () => {
     await screen.findByRole('table', { name: 'Agenda semanal' });
     const naSemanaSeguinte = livres();
 
-    // D+5 a D+7 cabem sempre nessas duas semanas: 3 dias × manhã e tarde, com 1 veículo.
-    expect(naSemanaAtual + naSemanaSeguinte).toBe(6);
+    // Hoje a D+7 cabem sempre nessas duas semanas: 8 dias × manhã e tarde, com 1 veículo,
+    // menos os turnos de hoje que já começaram.
+    const iniciados = TURNOS.filter((t) => turnoJaComecou(hoje, t)).length;
+    expect(naSemanaAtual + naSemanaSeguinte).toBe(16 - iniciados);
   });
 
   it('mostra o erro sem ficar preso em "Carregando…" e tenta de novo', async () => {
@@ -225,7 +227,6 @@ describe('Minhas reservas', () => {
   };
 
   it('separa próximas e anteriores, e cancela com confirmação', async () => {
-    vi.stubGlobal('confirm', () => true);
     const fetch = simular((metodo, caminho) => {
       if (caminho === '/auth/me') return json(200, { usuario: ana });
       if (caminho === '/reservas/minhas') return json(200, { reservas: [futura, passada] });
@@ -243,6 +244,8 @@ describe('Minhas reservas', () => {
     expect(screen.getByText('Concluída')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /^Cancelar reserva de .*Manhã$/ }));
+    const modal = await screen.findByRole('dialog', { name: 'Cancelar reserva?' });
+    fireEvent.click(within(modal).getByRole('button', { name: 'Cancelar reserva' }));
     expect(await screen.findByText('Reserva cancelada.')).toBeTruthy();
     expect(screen.queryByRole('listitem', { name: /Escola Alfa/ })).toBeNull();
     expect(screen.getByText('Cancelada')).toBeTruthy();
@@ -370,7 +373,6 @@ describe('Usuários (administração)', () => {
   });
 
   it('redefine a senha com confirmação e mostra a nova senha provisória', async () => {
-    vi.stubGlobal('confirm', () => true);
     simular((metodo, caminho) => {
       if (caminho === '/auth/me') return json(200, { usuario: admin });
       if (caminho === '/usuarios') return json(200, { usuarios: [carlos] });
@@ -383,6 +385,8 @@ describe('Usuários (administração)', () => {
     await screen.findByLabelText('Carlos Servidor');
 
     fireEvent.click(screen.getByRole('button', { name: 'Redefinir senha' }));
+    const modal = await screen.findByRole('dialog', { name: 'Redefinir senha?' });
+    fireEvent.click(within(modal).getByRole('button', { name: 'Gerar nova senha' }));
     expect(await screen.findByText('Nova9876abc')).toBeTruthy();
   });
 
@@ -408,7 +412,6 @@ describe('Usuários (administração)', () => {
   });
 
   it('RC10: o botão Desativar fica desabilitado enquanto a requisição anda', async () => {
-    vi.stubGlobal('confirm', () => true);
     let responder: (r: Response) => void = () => {};
     const fetch = simular((metodo, caminho) => {
       if (caminho === '/auth/me') return json(200, { usuario: admin });
@@ -423,6 +426,8 @@ describe('Usuários (administração)', () => {
 
     const botao = screen.getByRole<HTMLButtonElement>('button', { name: 'Desativar' });
     fireEvent.click(botao);
+    const modal = await screen.findByRole('dialog', { name: 'Desativar usuário?' });
+    fireEvent.click(within(modal).getByRole('button', { name: 'Desativar' }));
     await waitFor(() => expect(botao.disabled).toBe(true));
     fireEvent.click(botao);
     expect(fetch.mock.calls.filter(([, init]) => init?.method === 'PATCH')).toHaveLength(1);

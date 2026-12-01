@@ -5,6 +5,7 @@ import {
   novaReservaSchema,
   ROTULO_TURNO,
   TURNOS,
+  turnoJaComecou,
   type Reserva,
   type Turno,
   type VeiculoDisponivel,
@@ -60,6 +61,12 @@ export function NovaReserva() {
   const [destino, setDestino] = useState('');
 
   const [enviando, setEnviando] = useState(false);
+
+  /** Escolher hoje com o turno marcado já iniciado desmarca o turno. */
+  function escolherData(d: string) {
+    setData(d);
+    if (turno && turnoJaComecou(d, turno)) setTurno('');
+  }
 
   useEffect(() => {
     api<{ datas: string[] }>('/reservas/datas-permitidas')
@@ -211,7 +218,7 @@ export function NovaReserva() {
                     role="radio"
                     aria-checked={data === d}
                     className={data === d ? 'botao-data ativo' : 'botao-data'}
-                    onClick={() => setData(d)}
+                    onClick={() => escolherData(d)}
                   >
                     <span className="botao-data-dow">{diaSemanaCurto(d)}</span>
                     <span className="botao-data-dm">{diaMes(d)}</span>
@@ -230,6 +237,7 @@ export function NovaReserva() {
                   type="button"
                   className={turno === t ? 'turno-cartao ativo' : 'turno-cartao'}
                   aria-pressed={turno === t}
+                  disabled={!!data && turnoJaComecou(data, t)}
                   onClick={() => setTurno(t)}
                 >
                   <span className="turno-nome">{ROTULO_TURNO[t]}</span>
