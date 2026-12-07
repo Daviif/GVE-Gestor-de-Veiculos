@@ -148,7 +148,9 @@ describe('Agenda da frota', () => {
     if (inicioDaSemana(alvo) !== inicio) {
       fireEvent.click(screen.getByRole('button', { name: 'Próxima semana' }));
     }
-    const livre = await screen.findByRole('button', {
+    // Só a grade do desktop (o jsdom também desenha os cartões do celular, com o mesmo nome).
+    const grade = await screen.findByRole('table', { name: 'Agenda semanal' });
+    const livre = await within(grade).findByRole('button', {
       name: `Reservar Fiat Argo AAA1A11, ${diaComSemana(alvo)}, Manhã`,
     });
     fireEvent.click(livre);
@@ -163,7 +165,14 @@ describe('Agenda da frota', () => {
   });
 
   it('oferece "+ reservar" de hoje a D+7 (2 turnos cada, menos os de hoje que já começaram), somando as duas semanas', async () => {
-    simularAgenda();
+    // Sem reservas: as de exemplo caem no início da semana, que na segunda-feira é hoje.
+    simular((_metodo, caminho) => {
+      if (caminho === '/auth/me') return json(200, { usuario: ana });
+      if (caminho.startsWith('/agenda?')) {
+        return json(200, { reservas: [], veiculos: [veiculo], feriados: [] });
+      }
+      return undefined;
+    });
     abrir('/agenda');
     await screen.findByRole('table', { name: 'Agenda semanal' });
 
