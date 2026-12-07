@@ -9,7 +9,6 @@ import { gerarHashSenha } from '../src/seguranca/senha';
 const admin = {
   nome: process.env.SEED_ADMIN_NOME || 'Administrador',
   email: (process.env.SEED_ADMIN_EMAIL || 'admin@gve.local').toLowerCase(),
-  cpf: process.env.SEED_ADMIN_CPF || '52998224725',
   senha: process.env.SEED_ADMIN_SENHA || undefined,
 };
 
@@ -36,7 +35,6 @@ async function main() {
     create: {
       nome: admin.nome,
       email: admin.email,
-      cpf: admin.cpf,
       senhaHash: await gerarHashSenha(admin.senha ?? 'admin123'),
       perfil: 'ADMINISTRADOR',
       trocaSenhaObrigatoria: true,

@@ -40,7 +40,7 @@ describe('mensagens de validação', () => {
     const vazio = await request(app).post('/api/v1/auth/login').send({ login: '', senha: 'x' });
     expect(vazio.body.erro).toEqual({
       codigo: 'ENTRADA_INVALIDA',
-      mensagem: 'Informe o e-mail ou o CPF.',
+      mensagem: 'Informe o e-mail.',
       campo: 'login',
     });
 

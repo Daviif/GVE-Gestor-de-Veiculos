@@ -95,7 +95,6 @@ Ficam no `.env` da raiz, lido pelo backend, pelo Prisma, pelos testes e pelo `do
 | `BRASILAPI_URL` | `https://brasilapi.com.br/api` | API usada para importar os feriados nacionais |
 | `SEED_ADMIN_NOME` | `Administrador` | Nome do administrador criado pelo seed |
 | `SEED_ADMIN_EMAIL` | `admin@gve.local` | E-mail (login) do administrador |
-| `SEED_ADMIN_CPF` | `52998224725` | CPF do administrador (11 dígitos, sem pontuação) |
 | `SEED_ADMIN_SENHA` | `admin123` fora de produção | Senha inicial do administrador, de 8 a 128 caracteres. **Obrigatória em produção.** |
 
 O seed não sobrescreve nada: se o administrador já existe, a senha dele continua a mesma.

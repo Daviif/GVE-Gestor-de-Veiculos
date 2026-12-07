@@ -17,7 +17,6 @@ async function entrarComo(perfil: 'ADMINISTRADOR' | 'SERVIDOR' = 'ADMINISTRADOR'
     data: {
       nome: admin ? 'Administrador' : 'Ana Servidora',
       email: admin ? 'admin@gve.local' : 'ana@gve.local',
-      cpf: admin ? '52998224725' : '11144477735',
       senhaHash: await gerarHashSenha(SENHA),
       perfil,
       trocaSenhaObrigatoria: false,

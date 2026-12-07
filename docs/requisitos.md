@@ -12,9 +12,9 @@ próprio.** O que não veio da Etapa 2 fica na seção [Regras complementares](#
 
 | ID   | Requisito                                                                                          | Perfil |
 | ---- | -------------------------------------------------------------------------------------------------- | ------ |
-| RF01 | Autenticar usuários cadastrados por login (e-mail ou CPF) e senha.                                 | Todos  |
+| RF01 | Autenticar usuários cadastrados por login (e-mail) e senha.                                        | Todos  |
 | RF02 | Encerrar a sessão (logout).                                                                        | Todos  |
-| RF03 | Cadastrar, editar e desativar usuários (nome, e-mail, CPF, perfil, situação), e-mail e CPF únicos. | Admin  |
+| RF03 | Cadastrar, editar e desativar usuários (nome, e-mail, perfil, situação), e-mail único.            | Admin  |
 | RF04 | Redefinir a senha de qualquer usuário; não há recuperação de senha pelo próprio usuário.           | Admin  |
 | RF05 | Cadastrar, editar e desativar veículos, identificados por placa e modelo.                          | Admin  |
 | RF06 | Criar reserva informando data, turno, veículo e destino.                                           | Todos  |
@@ -62,7 +62,7 @@ próprio.** O que não veio da Etapa 2 fica na seção [Regras complementares](#
 | RNF10 | Respostas em até 2 s com 30 usuários simultâneos.                                                  |
 | RNF11 | A sessão expira após 30 min de inatividade.                                                        |
 | RNF12 | Disponível em horário comercial; backup diário do banco mantido por 30 dias.                       |
-| RNF13 | LGPD: só nome, e-mail, CPF e perfil; CPF visível só ao admin; destino e histórico só a autenticados. |
+| RNF13 | LGPD: só nome, e-mail e perfil (nenhum documento pessoal); destino e histórico só a autenticados. |
 | RNF14 | Código em repositório com instruções de instalação e implantação reproduzíveis.                    |
 | RNF15 | Contraste e rótulos seguindo WCAG 2.1 AA nos pontos básicos.                                       |
 
@@ -82,4 +82,4 @@ Detalhes que a Etapa 2 não fixou e a equipe decidiu. Mudou uma delas? Mude aqui
 | RC08 | Senha provisória (cadastro e redefinição, RF04) com 10 caracteres sem os ambíguos 0/O e 1/l/I; troca obrigatória no primeiro acesso.                                                                | `backend/src/routes/usuarios.ts`                    |
 | RC09 | O administrador não altera o próprio perfil nem desativa o próprio acesso, e o sistema sempre mantém pelo menos um administrador ativo.                                                                | `backend/src/routes/usuarios.ts`                    |
 | RC10 | Cancelar uma reserva já cancelada é recusado, mesmo com dois pedidos ao mesmo tempo; ativar/desativar quem já está na situação pedida não muda nada. Nenhum dos dois gera registro novo no histórico. | `backend/src/routes/reservas.ts`, `usuarios.ts`     |
-| RC11 | Tentativa de login com conta inexistente vai para a auditoria com o texto digitado só se for um e-mail ou CPF bem formado; qualquer outro texto (pode ser a senha no campo errado) é gravado como hash SHA-256. | `backend/src/routes/auth.ts` |
+| RC11 | Tentativa de login com conta inexistente vai para a auditoria com o texto digitado só se for um e-mail bem formado; qualquer outro texto (pode ser a senha no campo errado) é gravado como hash SHA-256. | `backend/src/routes/auth.ts` |
