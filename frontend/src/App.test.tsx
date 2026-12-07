@@ -78,7 +78,7 @@ describe('login', () => {
       'POST /auth/login': () => json(200, { usuario: servidora }),
     });
     abrir('/entrar');
-    preencher('E-mail ou CPF', 'ana@gve.local');
+    preencher('E-mail', 'ana@gve.local');
     preencher('Senha', 'senha-boa-123');
     fireEvent.click(await screen.findByRole('button', { name: 'Entrar' }));
 
@@ -97,24 +97,24 @@ describe('login', () => {
       'GET /auth/me': naoAutenticado,
       'POST /auth/login': () =>
         json(401, {
-          erro: { codigo: 'CREDENCIAIS_INVALIDAS', mensagem: 'E-mail/CPF ou senha incorretos.' },
+          erro: { codigo: 'CREDENCIAIS_INVALIDAS', mensagem: 'E-mail ou senha incorretos.' },
         }),
     });
     abrir('/entrar');
-    preencher('E-mail ou CPF', 'ana@gve.local');
+    preencher('E-mail', 'ana@gve.local');
     preencher('Senha', 'errada');
     fireEvent.click(await screen.findByRole('button', { name: 'Entrar' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('E-mail/CPF ou senha incorretos.');
+    expect((await screen.findByRole('alert')).textContent).toBe('E-mail ou senha incorretos.');
   });
 
   it('valida os campos antes de enviar', async () => {
     const fetch = simularApi({ 'GET /auth/me': naoAutenticado });
     abrir('/entrar');
     fireEvent.click(await screen.findByRole('button', { name: 'Entrar' }));
-    expect(await erroDoCampo('E-mail ou CPF')).toBe('Informe o e-mail ou o CPF.');
+    expect(await erroDoCampo('E-mail')).toBe('Informe o e-mail.');
     expect(await erroDoCampo('Senha')).toBe('Informe a senha.');
     // O foco vai para o primeiro campo com erro.
-    expect(document.activeElement).toBe(screen.getByLabelText('E-mail ou CPF'));
+    expect(document.activeElement).toBe(screen.getByLabelText('E-mail'));
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 });
@@ -178,9 +178,9 @@ describe('Usuários', () => {
       'POST /usuarios': () =>
         json(409, {
           erro: {
-            codigo: 'CPF_DUPLICADO',
-            mensagem: 'Já existe um usuário com esse CPF.',
-            campo: 'cpf',
+            codigo: 'EMAIL_DUPLICADO',
+            mensagem: 'Já existe um usuário com esse e-mail.',
+            campo: 'email',
           },
         }),
     });
@@ -190,11 +190,10 @@ describe('Usuários', () => {
     fireEvent.click(screen.getByRole('button', { name: '+ Cadastrar usuário' }));
     preencher('Nome', 'Carlos Servidor');
     preencher('E-mail', 'carlos@gve.local');
-    preencher('CPF', '529.982.247-25');
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
 
-    expect(await erroDoCampo('CPF')).toBe('Já existe um usuário com esse CPF.');
-    expect(document.activeElement).toBe(screen.getByLabelText('CPF'));
+    expect(await erroDoCampo('E-mail')).toBe('Já existe um usuário com esse e-mail.');
+    expect(document.activeElement).toBe(screen.getByLabelText('E-mail'));
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });

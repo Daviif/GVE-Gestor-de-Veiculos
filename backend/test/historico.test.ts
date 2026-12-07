@@ -15,7 +15,6 @@ async function entrarComo(perfil: 'ADMINISTRADOR' | 'SERVIDOR') {
     data: {
       nome: perfil === 'ADMINISTRADOR' ? 'Administrador' : 'Ana Servidora',
       email,
-      cpf: perfil === 'ADMINISTRADOR' ? '52998224725' : '11144477735',
       senhaHash: await gerarHashSenha(SENHA),
       perfil,
       trocaSenhaObrigatoria: false,
@@ -145,7 +144,7 @@ describe('GET /historico', () => {
   it('filtra por servidor', async () => {
     const { agente, usuario: admin } = await entrarComo('ADMINISTRADOR');
     const outro = await prisma.usuario.create({
-      data: { nome: 'Outro', email: 'o@gve.local', cpf: '11144477735', senhaHash: 'x' },
+      data: { nome: 'Outro', email: 'o@gve.local', senhaHash: 'x' },
     });
     const veiculo = await prisma.veiculo.create({
       data: { placa: 'AAA1A11', modelo: 'Argo' },

@@ -11,7 +11,7 @@ describe('mensagens do Zod', () => {
 
   it('as escritas nos schemas continuam valendo', () => {
     expect(loginSchema.safeParse({ login: '', senha: 'x' }).error?.issues[0]?.message).toBe(
-      'Informe o e-mail ou o CPF.',
+      'Informe o e-mail.',
     );
   });
 });

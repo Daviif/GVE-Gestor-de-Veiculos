@@ -25,7 +25,6 @@ const SENHA = 'senha-boa-123';
 
 async function criarUsuario(dados: {
   email?: string;
-  cpf?: string;
   perfil?: 'ADMINISTRADOR' | 'SERVIDOR';
   ativo?: boolean;
   trocaSenhaObrigatoria?: boolean;
@@ -34,7 +33,6 @@ async function criarUsuario(dados: {
     data: {
       nome: 'Ana Servidora',
       email: dados.email ?? 'ana@gve.local',
-      cpf: dados.cpf ?? '52998224725',
       senhaHash: await gerarHashSenha(SENHA),
       perfil: dados.perfil ?? 'SERVIDOR',
       ativo: dados.ativo ?? true,
@@ -83,12 +81,6 @@ describe('POST /auth/login', () => {
     expect(cookie).toContain('Max-Age=1800');
   });
 
-  it('entra com CPF, com ou sem máscara', async () => {
-    await criarUsuario({});
-    expect((await entrar('529.982.247-25')).resposta.status).toBe(200);
-    expect((await entrar('52998224725')).resposta.status).toBe(200);
-  });
-
   it('registra o login no log de auditoria', async () => {
     const usuario = await criarUsuario({});
     await entrar();
@@ -102,7 +94,7 @@ describe('POST /auth/login', () => {
     expect(resposta.status).toBe(401);
     expect(resposta.body.erro).toEqual({
       codigo: 'CREDENCIAIS_INVALIDAS',
-      mensagem: 'E-mail/CPF ou senha incorretos.',
+      mensagem: 'E-mail ou senha incorretos.',
     });
     expect(resposta.headers['set-cookie']).toBeUndefined();
   });
@@ -132,17 +124,17 @@ describe('POST /auth/login', () => {
   it('valida a entrada', async () => {
     const { resposta } = await entrar('', '');
     expect(resposta.status).toBe(400);
-    expect(resposta.body.erro.mensagem).toBe('Informe o e-mail ou o CPF.');
+    expect(resposta.body.erro.mensagem).toBe('Informe o e-mail.');
   });
 
   it('recusa login gigante sem gravá-lo no log de auditoria', async () => {
     const { resposta } = await entrar(`${'a'.repeat(90_000)}@gve.local`, 'errada');
     expect(resposta.status).toBe(400);
-    expect(resposta.body.erro.mensagem).toBe('E-mail ou CPF longo demais.');
+    expect(resposta.body.erro.mensagem).toBe('E-mail longo demais.');
     expect(await prisma.logAuditoria.count()).toBe(0);
   });
 
-  it('login inexistente que não parece e-mail nem CPF vai para o log só como hash', async () => {
+  it('login inexistente que não parece e-mail vai para o log só como hash', async () => {
     // Quem digita a senha no campo do login não pode deixá-la em texto puro na auditoria.
     await entrar('MinhaSenha#2026', 'qualquer');
     const falha = await prisma.logAuditoria.findFirstOrThrow({ where: { acao: 'LOGIN_FALHA' } });
@@ -153,12 +145,12 @@ describe('POST /auth/login', () => {
 });
 
 describe('bloqueio após 5 tentativas em 15 min', () => {
-  it('bloqueia a conta, mesmo com a senha certa, por e-mail ou CPF', async () => {
+  it('bloqueia a conta, mesmo com a senha certa, por e-mail', async () => {
     await criarUsuario({});
     for (let i = 0; i < 5; i++) {
       expect((await entrar('ana@gve.local', 'errada')).resposta.status).toBe(401);
     }
-    const { resposta } = await entrar('52998224725', SENHA);
+    const { resposta } = await entrar('ana@gve.local', SENHA);
     expect(resposta.status).toBe(429);
     expect(resposta.body.erro.codigo).toBe('LOGIN_BLOQUEADO');
     expect(resposta.body.erro.mensagem).toMatch(/Tente novamente em 15 min/);
@@ -416,7 +408,7 @@ describe('rotas protegidas', () => {
 
   it('libera rota de administração só para o administrador', async () => {
     await criarUsuario({});
-    await criarUsuario({ email: 'admin@gve.local', cpf: '11144477735', perfil: 'ADMINISTRADOR' });
+    await criarUsuario({ email: 'admin@gve.local', perfil: 'ADMINISTRADOR' });
     const servidor = await cookieDe('ana@gve.local');
     const admin = await cookieDe('admin@gve.local');
 

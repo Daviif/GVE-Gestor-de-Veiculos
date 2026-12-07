@@ -148,7 +148,9 @@ describe('Agenda da frota', () => {
     if (inicioDaSemana(alvo) !== inicio) {
       fireEvent.click(screen.getByRole('button', { name: 'Próxima semana' }));
     }
-    const livre = await screen.findByRole('button', {
+    // Só a grade do desktop (o jsdom também desenha os cartões do celular, com o mesmo nome).
+    const grade = await screen.findByRole('table', { name: 'Agenda semanal' });
+    const livre = await within(grade).findByRole('button', {
       name: `Reservar Fiat Argo AAA1A11, ${diaComSemana(alvo)}, Manhã`,
     });
     fireEvent.click(livre);
@@ -163,7 +165,14 @@ describe('Agenda da frota', () => {
   });
 
   it('oferece "+ reservar" de hoje a D+7 (2 turnos cada, menos os de hoje que já começaram), somando as duas semanas', async () => {
-    simularAgenda();
+    // Sem reservas: as de exemplo caem no início da semana, que na segunda-feira é hoje.
+    simular((_metodo, caminho) => {
+      if (caminho === '/auth/me') return json(200, { usuario: ana });
+      if (caminho.startsWith('/agenda?')) {
+        return json(200, { reservas: [], veiculos: [veiculo], feriados: [] });
+      }
+      return undefined;
+    });
     abrir('/agenda');
     await screen.findByRole('table', { name: 'Agenda semanal' });
 
@@ -271,7 +280,6 @@ describe('Usuários (administração)', () => {
     id: 2,
     nome: 'Carlos Servidor',
     email: 'carlos@gve.local',
-    cpf: '52998224725',
     perfil: 'SERVIDOR',
     ativo: true,
     trocaSenhaObrigatoria: false,
@@ -281,7 +289,6 @@ describe('Usuários (administração)', () => {
     id: 3,
     nome: 'Diana Desativada',
     email: 'diana@gve.local',
-    cpf: '11144477735',
     ativo: false,
   };
 
@@ -289,7 +296,7 @@ describe('Usuários (administração)', () => {
     fireEvent.change(screen.getByLabelText(rotulo), { target: { value: valor } });
   }
 
-  it('lista com CPF mascarado, situação em pílula e busca', async () => {
+  it('lista com e-mail, situação em pílula e busca', async () => {
     simular((_metodo, caminho) => {
       if (caminho === '/auth/me') return json(200, { usuario: admin });
       if (caminho === '/usuarios') return json(200, { usuarios: [carlos, diana] });
@@ -298,7 +305,8 @@ describe('Usuários (administração)', () => {
     abrir('/admin/usuarios');
 
     const linha = await screen.findByLabelText('Carlos Servidor');
-    expect(linha.textContent).toContain('529.982.247-25');
+    expect(linha.textContent).toContain('carlos@gve.local');
+    expect(linha.textContent).not.toMatch(/\d{3}\.\d{3}\.\d{3}-\d{2}/);
     expect(linha.textContent).toContain('Ativo');
     expect(screen.getByLabelText('Diana Desativada').textContent).toContain('Inativo');
 
@@ -306,8 +314,8 @@ describe('Usuários (administração)', () => {
     expect(screen.queryByLabelText('Carlos Servidor')).toBeNull();
     expect(screen.getByLabelText('Diana Desativada')).toBeTruthy();
 
-    // A busca também aceita o CPF, com ou sem máscara.
-    preencher('Buscar usuário', '529.982');
+    // A busca também aceita o e-mail.
+    preencher('Buscar usuário', 'carlos@');
     expect(screen.getByLabelText('Carlos Servidor')).toBeTruthy();
   });
 
@@ -327,7 +335,6 @@ describe('Usuários (administração)', () => {
     fireEvent.click(screen.getByRole('button', { name: '+ Cadastrar usuário' }));
     preencher('Nome', 'Carlos Servidor');
     preencher('E-mail', 'carlos@gve.local');
-    preencher('CPF', '529.982.247-25');
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
 
     expect(await screen.findByText('Abc123xyz9')).toBeTruthy();
@@ -343,12 +350,11 @@ describe('Usuários (administração)', () => {
     expect(corpo).toEqual({
       nome: 'Carlos Servidor',
       email: 'carlos@gve.local',
-      cpf: '52998224725',
       perfil: 'SERVIDOR',
     });
   });
 
-  it('recusa CPF inválido antes de enviar', async () => {
+  it('recusa e-mail inválido antes de enviar', async () => {
     const fetch = simular((_metodo, caminho) => {
       if (caminho === '/auth/me') return json(200, { usuario: admin });
       if (caminho === '/usuarios') return json(200, { usuarios: [] });
@@ -359,15 +365,14 @@ describe('Usuários (administração)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '+ Cadastrar usuário' }));
     preencher('Nome', 'Carlos Servidor');
-    preencher('E-mail', 'carlos@gve.local');
-    preencher('CPF', '111.111.111-11');
+    preencher('E-mail', 'carlos-sem-arroba');
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
 
     // O erro aparece ao lado do campo, que recebe o foco (validação por campo, #19).
-    const campo = screen.getByLabelText('CPF');
+    const campo = screen.getByLabelText('E-mail');
     await waitFor(() => expect(campo.getAttribute('aria-invalid')).toBe('true'));
     const mensagem = document.getElementById(campo.getAttribute('aria-describedby') ?? '');
-    expect(mensagem?.textContent).toContain('CPF inválido');
+    expect(mensagem?.textContent).toContain('E-mail inválido');
     expect(document.activeElement).toBe(campo);
     expect(fetch.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
   });

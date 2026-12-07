@@ -51,7 +51,7 @@ const limitarFalhasPorIp = rateLimit({
   },
 });
 
-const CREDENCIAIS_INVALIDAS = 'E-mail/CPF ou senha incorretos.';
+const CREDENCIAIS_INVALIDAS = 'E-mail ou senha incorretos.';
 
 function erroBloqueio(liberaEm: Date, agora: number): ErroApi {
   const minutos = Math.max(1, Math.ceil((liberaEm.getTime() - agora) / 60_000));
@@ -63,18 +63,14 @@ function erroBloqueio(liberaEm: Date, agora: number): ErroApi {
 }
 
 /**
- * O que vai para a auditoria quando o login digitado não existe. E-mail ou CPF bem formados
- * ficam legíveis (mostram quem está sendo atacado); qualquer outra coisa pode ser a senha
- * digitada no campo errado, então só o hash é gravado. É determinístico: a contagem de
- * falhas por login inexistente (bloqueadoAte) continua funcionando.
+ * O que vai para a auditoria quando o login digitado não existe. Um e-mail bem formado fica
+ * legível (mostra quem está sendo atacado); qualquer outra coisa pode ser a senha digitada no
+ * campo errado, então só o hash é gravado. É determinístico: a contagem de falhas por login
+ * inexistente (bloqueadoAte) continua funcionando.
  */
-function loginParaAuditoria(login: { tipo: 'email' | 'cpf'; valor: string }): string {
-  const bemFormado =
-    login.tipo === 'email'
-      ? /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(login.valor)
-      : login.valor.length === 11;
-  if (bemFormado) return login.valor;
-  return `sha256:${createHash('sha256').update(login.valor).digest('hex')}`;
+function loginParaAuditoria(login: string): string {
+  if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(login)) return login;
+  return `sha256:${createHash('sha256').update(login).digest('hex')}`;
 }
 
 // Conferido quando o login não existe, para a resposta levar o mesmo tempo (não revela quem tem cadastro).
@@ -137,9 +133,9 @@ rotasAuth.post('/login', limitarFalhasPorIp, async (req, res) => {
   const login = normalizarLogin(entrada.login);
   const agora = Date.now();
 
-  const encontrado = login.valor
+  const encontrado = login
     ? await prisma.usuario.findUnique({
-        where: login.tipo === 'email' ? { email: login.valor } : { cpf: login.valor },
+        where: { email: login },
         select: { id: true, senhaHash: true },
       })
     : null;
@@ -159,7 +155,7 @@ rotasAuth.post('/login', limitarFalhasPorIp, async (req, res) => {
   // várias tentativas em paralelo veriam a contagem antiga e passariam do limite.
   const resultado = await prisma.$transaction(
     async (tx) => {
-      await travarConta(tx, encontrado?.id ?? login.valor);
+      await travarConta(tx, encontrado?.id ?? login);
       // Relido com a conta travada: uma redefinição de senha ou desativação que terminou
       // enquanto esta tentativa esperava já vale aqui.
       const usuario = encontrado

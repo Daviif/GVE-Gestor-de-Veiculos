@@ -39,17 +39,11 @@ const SENHA = 'senha-boa-123';
 const restritas = ROTAS.filter(([, , acesso]) => acesso !== 'publica');
 const deAdmin = ROTAS.filter(([, , acesso]) => acesso === 'admin');
 
-async function agenteDe(
-  email: string,
-  cpf: string,
-  perfil: 'ADMINISTRADOR' | 'SERVIDOR',
-  troca = false,
-) {
+async function agenteDe(email: string, perfil: 'ADMINISTRADOR' | 'SERVIDOR', troca = false) {
   await prisma.usuario.create({
     data: {
       nome: email,
       email,
-      cpf,
       senhaHash: await gerarHashSenha(SENHA),
       perfil,
       trocaSenhaObrigatoria: troca,
@@ -70,8 +64,8 @@ beforeAll(async () => {
   await prisma.feriado.deleteMany();
   await prisma.veiculo.deleteMany();
   await prisma.usuario.deleteMany();
-  servidor = await agenteDe('ana@gve.local', '11144477735', 'SERVIDOR');
-  pendente = await agenteDe('novo@gve.local', '52998224725', 'ADMINISTRADOR', true);
+  servidor = await agenteDe('ana@gve.local', 'SERVIDOR');
+  pendente = await agenteDe('novo@gve.local', 'ADMINISTRADOR', true);
 });
 
 afterAll(async () => {

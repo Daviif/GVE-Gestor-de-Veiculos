@@ -17,7 +17,6 @@ async function entrarComo(perfil: 'ADMINISTRADOR' | 'SERVIDOR') {
     data: {
       nome: perfil === 'ADMINISTRADOR' ? 'Administrador' : 'Ana Servidora',
       email,
-      cpf: perfil === 'ADMINISTRADOR' ? '52998224725' : '11144477735',
       senhaHash: await gerarHashSenha(SENHA),
       perfil,
       trocaSenhaObrigatoria: false,
