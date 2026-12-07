@@ -5,15 +5,11 @@ export const SENHA_MIN = 8;
 export const SENHA_MAX = 128;
 
 /**
- * Login por e-mail ou CPF (RF01). Validado igual no formulário e na API. Os máximos são os
+ * Login por e-mail (RF01). Validado igual no formulário e na API. Os máximos são os
  * do cadastro: nada maior existe, e o login digitado vai para o log quando a conta não existe.
  */
 export const loginSchema = z.object({
-  login: z
-    .string()
-    .trim()
-    .min(1, 'Informe o e-mail ou o CPF.')
-    .max(EMAIL_MAX, 'E-mail ou CPF longo demais.'),
+  login: z.string().trim().min(1, 'Informe o e-mail.').max(EMAIL_MAX, 'E-mail longo demais.'),
   senha: z.string().min(1, 'Informe a senha.').max(SENHA_MAX, 'Senha longa demais.'),
 });
 
@@ -49,12 +45,7 @@ export interface UsuarioSessao {
   trocaSenhaObrigatoria: boolean;
 }
 
-/**
- * Identifica se o login é e-mail ou CPF. O CPF aceita máscara (529.982.247-25);
- * o e-mail não diferencia maiúsculas.
- */
-export function normalizarLogin(login: string): { tipo: 'email' | 'cpf'; valor: string } {
-  const texto = login.trim();
-  if (texto.includes('@')) return { tipo: 'email', valor: texto.toLowerCase() };
-  return { tipo: 'cpf', valor: texto.replace(/\D/g, '') };
+/** O e-mail não diferencia maiúsculas nem espaços nas pontas. */
+export function normalizarLogin(login: string): string {
+  return login.trim().toLowerCase();
 }

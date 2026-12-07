@@ -66,7 +66,7 @@ export function Login() {
 
         <div className="campo-grupo">
           <label className="rotulo">
-            E-mail ou CPF
+            E-mail
             <input
               className="campo"
               type="text"

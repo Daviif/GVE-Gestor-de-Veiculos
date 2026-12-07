@@ -8,11 +8,6 @@ const app = criarApp();
 
 const SENHA = 'senha-boa-123';
 
-// CPFs válidos distintos para os testes.
-const CPF_ADMIN = '52998224725';
-const CPF_SERVIDORA = '11144477735';
-const CPF_NOVO = '12345678909';
-
 /** Cria o usuário e devolve um agente já logado. */
 async function entrarComo(perfil: 'ADMINISTRADOR' | 'SERVIDOR') {
   const email = perfil === 'ADMINISTRADOR' ? 'admin@gve.local' : 'ana@gve.local';
@@ -20,7 +15,6 @@ async function entrarComo(perfil: 'ADMINISTRADOR' | 'SERVIDOR') {
     data: {
       nome: perfil === 'ADMINISTRADOR' ? 'Administrador' : 'Ana Servidora',
       email,
-      cpf: perfil === 'ADMINISTRADOR' ? CPF_ADMIN : CPF_SERVIDORA,
       senhaHash: await gerarHashSenha(SENHA),
       perfil,
       trocaSenhaObrigatoria: false,
@@ -32,12 +26,11 @@ async function entrarComo(perfil: 'ADMINISTRADOR' | 'SERVIDOR') {
 }
 
 /** Cria um servidor comum já logado (para checar que a sessão cai ao desativá-lo). */
-async function criarServidorLogado(email: string, cpf: string) {
+async function criarServidorLogado(email: string) {
   const usuario = await prisma.usuario.create({
     data: {
       nome: 'Carlos Servidor',
       email,
-      cpf,
       senhaHash: await gerarHashSenha(SENHA),
       perfil: 'SERVIDOR',
       trocaSenhaObrigatoria: false,
@@ -79,7 +72,6 @@ describe('GET /usuarios', () => {
         {
           nome: 'Bruno',
           email: 'bruno@gve.local',
-          cpf: CPF_NOVO,
           senhaHash: 'x',
           ativo: false,
         },
@@ -101,7 +93,6 @@ describe('POST /usuarios', () => {
     const resposta = await agente.post('/api/v1/usuarios').send({
       nome: ' Carlos Servidor ',
       email: 'Carlos@GVE.local',
-      cpf: '123.456.789-09',
       perfil: 'SERVIDOR',
     });
 
@@ -109,7 +100,6 @@ describe('POST /usuarios', () => {
     expect(resposta.body.usuario).toMatchObject({
       nome: 'Carlos Servidor',
       email: 'carlos@gve.local',
-      cpf: CPF_NOVO,
       perfil: 'SERVIDOR',
       ativo: true,
       trocaSenhaObrigatoria: true,
@@ -117,7 +107,7 @@ describe('POST /usuarios', () => {
     expect(resposta.body.senhaProvisoria).toHaveLength(10);
 
     // A senha provisória devolvida é mesmo a que foi gravada.
-    const salvo = await prisma.usuario.findUniqueOrThrow({ where: { cpf: CPF_NOVO } });
+    const salvo = await prisma.usuario.findUniqueOrThrow({ where: { email: 'carlos@gve.local' } });
     expect(await conferirSenha(salvo.senhaHash, resposta.body.senhaProvisoria)).toBe(true);
 
     const log = await prisma.logAuditoria.findFirst({ where: { acao: 'USUARIO_CRIADO' } });
@@ -127,12 +117,11 @@ describe('POST /usuarios', () => {
   it('recusa e-mail repetido com 409', async () => {
     const { agente } = await entrarComo('ADMINISTRADOR');
     await prisma.usuario.create({
-      data: { nome: 'Carlos', email: 'carlos@gve.local', cpf: CPF_NOVO, senhaHash: 'x' },
+      data: { nome: 'Carlos', email: 'carlos@gve.local', senhaHash: 'x' },
     });
     const resposta = await agente.post('/api/v1/usuarios').send({
       nome: 'Outro',
       email: 'carlos@gve.local',
-      cpf: '390.533.447-05',
       perfil: 'SERVIDOR',
     });
     expect(resposta.status).toBe(409);
@@ -140,33 +129,11 @@ describe('POST /usuarios', () => {
     expect(resposta.body.erro.campo).toBe('email');
   });
 
-  it('recusa CPF repetido com 409', async () => {
-    const { agente } = await entrarComo('ADMINISTRADOR');
-    await prisma.usuario.create({
-      data: { nome: 'Carlos', email: 'carlos@gve.local', cpf: CPF_NOVO, senhaHash: 'x' },
-    });
-    const resposta = await agente
-      .post('/api/v1/usuarios')
-      .send({ nome: 'Outro', email: 'outro@gve.local', cpf: CPF_NOVO, perfil: 'SERVIDOR' });
-    expect(resposta.status).toBe(409);
-    expect(resposta.body.erro.codigo).toBe('CPF_DUPLICADO');
-    expect(resposta.body.erro.campo).toBe('cpf');
-  });
-
-  it('recusa CPF inválido com 400', async () => {
-    const { agente } = await entrarComo('ADMINISTRADOR');
-    const resposta = await agente
-      .post('/api/v1/usuarios')
-      .send({ nome: 'Carlos', email: 'carlos@gve.local', cpf: '11111111111', perfil: 'SERVIDOR' });
-    expect(resposta.status).toBe(400);
-    expect(resposta.body.erro.codigo).toBe('ENTRADA_INVALIDA');
-  });
-
   it('o servidor não cadastra', async () => {
     const { agente } = await entrarComo('SERVIDOR');
     const resposta = await agente
       .post('/api/v1/usuarios')
-      .send({ nome: 'Carlos', email: 'carlos@gve.local', cpf: CPF_NOVO, perfil: 'SERVIDOR' });
+      .send({ nome: 'Carlos', email: 'carlos@gve.local', perfil: 'SERVIDOR' });
     expect(resposta.status).toBe(403);
     expect(await prisma.usuario.count()).toBe(1);
   });
@@ -175,7 +142,7 @@ describe('POST /usuarios', () => {
 describe('PATCH /usuarios/:id/situacao', () => {
   it('desativa encerrando as sessões e depois reativa', async () => {
     const { agente } = await entrarComo('ADMINISTRADOR');
-    const alvo = await criarServidorLogado('carlos@gve.local', CPF_NOVO);
+    const alvo = await criarServidorLogado('carlos@gve.local');
     expect(await prisma.sessao.count({ where: { usuarioId: alvo.id } })).toBe(1);
 
     const desativado = await agente
@@ -212,7 +179,7 @@ describe('PATCH /usuarios/:id/situacao', () => {
 describe('POST /usuarios/:id/redefinir-senha', () => {
   it('gera nova senha, obriga a troca e encerra as sessões', async () => {
     const { agente } = await entrarComo('ADMINISTRADOR');
-    const alvo = await criarServidorLogado('carlos@gve.local', CPF_NOVO);
+    const alvo = await criarServidorLogado('carlos@gve.local');
 
     const resposta = await agente.post(`/api/v1/usuarios/${alvo.id}/redefinir-senha`);
     expect(resposta.status).toBe(200);
@@ -236,7 +203,6 @@ async function criarOutroAdmin() {
     data: {
       nome: 'Beatriz Admin',
       email: 'bia@gve.local',
-      cpf: '39053344705',
       senhaHash: await gerarHashSenha(SENHA),
       perfil: 'ADMINISTRADOR',
       trocaSenhaObrigatoria: false,
@@ -247,8 +213,8 @@ async function criarOutroAdmin() {
   return { agente, usuario };
 }
 
-function dadosDe(u: { nome: string; email: string; cpf: string }, perfil: string) {
-  return { nome: u.nome, email: u.email, cpf: u.cpf, perfil };
+function dadosDe(u: { nome: string; email: string }, perfil: string) {
+  return { nome: u.nome, email: u.email, perfil };
 }
 
 describe('RC09: sempre há um administrador ativo', () => {
@@ -311,7 +277,7 @@ describe('RC09: sempre há um administrador ativo', () => {
 describe('RC10: mudar a situação duas vezes ao mesmo tempo', () => {
   it('um duplo clique em Desativar grava um registro só', async () => {
     const { agente } = await entrarComo('ADMINISTRADOR');
-    const alvo = await criarServidorLogado('carlos@gve.local', CPF_NOVO);
+    const alvo = await criarServidorLogado('carlos@gve.local');
 
     const respostas = await Promise.all([
       agente.patch(`/api/v1/usuarios/${alvo.id}/situacao`).send({ ativo: false }),

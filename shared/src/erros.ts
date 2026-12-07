@@ -2,7 +2,7 @@ import type { z } from 'zod';
 
 /**
  * Formato único de erro devolvido pela API. `campo` aparece quando o erro é de um campo do
- * formulário (ex.: CPF já cadastrado), para a tela mostrar a mensagem ao lado dele.
+ * formulário (ex.: e-mail já cadastrado), para a tela mostrar a mensagem ao lado dele.
  */
 export interface RespostaErro {
   erro: {

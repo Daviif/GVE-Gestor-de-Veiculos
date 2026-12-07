@@ -14,7 +14,6 @@ const campos = {
   id: true,
   nome: true,
   email: true,
-  cpf: true,
   perfil: true,
   ativo: true,
   trocaSenhaObrigatoria: true,
@@ -45,23 +44,20 @@ async function buscarUsuario(idParam: unknown): Promise<Usuario> {
   return usuario;
 }
 
-/** E-mail e CPF são únicos (RN08). Aponta qual deles já existe antes de tentar gravar. */
+/** O e-mail é único (RN08). Confere antes de tentar gravar, para apontar o campo. */
 async function verificarConflito(
   tx: Prisma.TransactionClient,
-  entrada: { email: string; cpf: string },
+  entrada: { email: string },
   ignorarId?: number,
 ): Promise<void> {
   const existente = await tx.usuario.findFirst({
     where: {
       ...(ignorarId === undefined ? {} : { id: { not: ignorarId } }),
-      OR: [{ email: entrada.email }, { cpf: entrada.cpf }],
+      email: entrada.email,
     },
-    select: { cpf: true },
+    select: { id: true },
   });
   if (!existente) return;
-  if (existente.cpf === entrada.cpf) {
-    throw new ErroApi(409, 'CPF_DUPLICADO', 'Já existe um usuário com esse CPF.', 'cpf');
-  }
   throw new ErroApi(409, 'EMAIL_DUPLICADO', 'Já existe um usuário com esse e-mail.', 'email');
 }
 
@@ -90,7 +86,7 @@ async function garantirOutroAdministrador(
 /** Rede de segurança para a corrida entre dois cadastros simultâneos (o índice único do banco). */
 function traduzirDuplicidade(erro: unknown): void {
   if (erro instanceof Prisma.PrismaClientKnownRequestError && erro.code === 'P2002') {
-    throw new ErroApi(409, 'DADOS_DUPLICADOS', 'E-mail ou CPF já cadastrado.');
+    throw new ErroApi(409, 'DADOS_DUPLICADOS', 'E-mail já cadastrado.');
   }
 }
 

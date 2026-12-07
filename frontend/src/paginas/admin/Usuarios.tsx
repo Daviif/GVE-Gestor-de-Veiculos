@@ -1,4 +1,4 @@
-import { mascararCpf, PERFIS, usuarioSchema, type Usuario, type UsuarioEntrada } from '@gve/shared';
+import { PERFIS, usuarioSchema, type Usuario, type UsuarioEntrada } from '@gve/shared';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { api, mensagemDe } from '../../api';
 import { useSessao } from '../../auth/contexto';
@@ -20,11 +20,10 @@ interface PropsForm {
   proprio?: boolean;
 }
 
-/** Formulário de cadastro/edição (nome, e-mail, CPF e perfil). */
+/** Formulário de cadastro/edição (nome, e-mail e perfil). */
 function FormUsuario({ inicial, textoBotao, aoSalvar, aoCancelar, proprio }: PropsForm) {
   const [nome, setNome] = useState(inicial?.nome ?? '');
   const [email, setEmail] = useState(inicial?.email ?? '');
-  const [cpf, setCpf] = useState(inicial ? mascararCpf(inicial.cpf) : '');
   const [perfil, setPerfil] = useState<UsuarioEntrada['perfil']>(inicial?.perfil ?? 'SERVIDOR');
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -36,7 +35,7 @@ function FormUsuario({ inicial, textoBotao, aoSalvar, aoCancelar, proprio }: Pro
     setErro(null);
     campos.limpar();
 
-    const validacao = usuarioSchema.safeParse({ nome, email, cpf, perfil });
+    const validacao = usuarioSchema.safeParse({ nome, email, perfil });
     if (!validacao.success) {
       campos.deValidacao(form, validacao.error);
       return;
@@ -51,7 +50,6 @@ function FormUsuario({ inicial, textoBotao, aoSalvar, aoCancelar, proprio }: Pro
       if (!inicial) {
         setNome('');
         setEmail('');
-        setCpf('');
         setPerfil('SERVIDOR');
       }
       aoSalvar(r.usuario, r.senhaProvisoria);
@@ -89,20 +87,6 @@ function FormUsuario({ inicial, textoBotao, aoSalvar, aoCancelar, proprio }: Pro
           onChange={(e) => setEmail(e.target.value)}
         />
         {campos.mensagem('email')}
-      </div>
-      <div className="campo-grupo">
-        <input
-          className="campo"
-          type="text"
-          inputMode="numeric"
-          placeholder="CPF (000.000.000-00)"
-          aria-label="CPF"
-          autoComplete="off"
-          value={cpf}
-          {...campos.props('cpf')}
-          onChange={(e) => setCpf(e.target.value)}
-        />
-        {campos.mensagem('cpf')}
       </div>
       <div className="campo-grupo">
         <select
@@ -165,12 +149,8 @@ export function Usuarios() {
   const filtrados = useMemo(() => {
     const termo = busca.trim().toLowerCase();
     if (!usuarios || !termo) return usuarios;
-    const soDigitos = termo.replace(/\D/g, '');
     return usuarios.filter(
-      (u) =>
-        u.nome.toLowerCase().includes(termo) ||
-        u.email.toLowerCase().includes(termo) ||
-        (soDigitos !== '' && u.cpf.includes(soDigitos)),
+      (u) => u.nome.toLowerCase().includes(termo) || u.email.toLowerCase().includes(termo),
     );
   }, [usuarios, busca]);
 
@@ -276,7 +256,7 @@ export function Usuarios() {
       <input
         className="campo campo-busca"
         type="search"
-        placeholder="Buscar por nome, e-mail ou CPF"
+        placeholder="Buscar por nome ou e-mail"
         aria-label="Buscar usuário"
         value={busca}
         onChange={(e) => setBusca(e.target.value)}
@@ -319,9 +299,7 @@ export function Usuarios() {
               >
                 <div className="usuario-nome-bloco">
                   <div className="usuario-nome">{usuario.nome}</div>
-                  <div className="usuario-email">
-                    {usuario.email} · {mascararCpf(usuario.cpf)}
-                  </div>
+                  <div className="usuario-email">{usuario.email}</div>
                 </div>
                 <span className="usuario-perfil">{ROTULO_PERFIL[usuario.perfil]}</span>
                 <span className={usuario.ativo ? 'status-pill ativo' : 'status-pill inativo'}>

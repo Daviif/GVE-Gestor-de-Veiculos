@@ -18,7 +18,6 @@ async function entrarLogado() {
     data: {
       nome: 'Ana Servidora',
       email: 'ana@gve.local',
-      cpf: '11144477735',
       senhaHash: await gerarHashSenha(SENHA),
       perfil: 'SERVIDOR',
       trocaSenhaObrigatoria: false,

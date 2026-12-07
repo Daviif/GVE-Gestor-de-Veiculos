@@ -2,19 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { loginSchema, normalizarLogin, trocaSenhaSchema } from './auth';
 
 describe('loginSchema', () => {
-  it('aceita e-mail ou CPF com senha', () => {
+  it('aceita e-mail com senha', () => {
     expect(loginSchema.safeParse({ login: ' ana@exemplo.com ', senha: 'x' }).success).toBe(true);
   });
 
   it('recusa login vazio com mensagem em português', () => {
     const resultado = loginSchema.safeParse({ login: '  ', senha: 'x' });
     expect(resultado.success).toBe(false);
-    expect(resultado.error?.issues[0]?.message).toBe('Informe o e-mail ou o CPF.');
+    expect(resultado.error?.issues[0]?.message).toBe('Informe o e-mail.');
   });
 
   it('recusa login ou senha maiores que os do cadastro', () => {
     const login = loginSchema.safeParse({ login: `${'a'.repeat(250)}@x.com`, senha: 'x' });
-    expect(login.error?.issues[0]?.message).toBe('E-mail ou CPF longo demais.');
+    expect(login.error?.issues[0]?.message).toBe('E-mail longo demais.');
     const senha = loginSchema.safeParse({ login: 'ana@exemplo.com', senha: 'x'.repeat(129) });
     expect(senha.error?.issues[0]?.message).toBe('Senha longa demais.');
   });
@@ -22,14 +22,7 @@ describe('loginSchema', () => {
 
 describe('normalizarLogin', () => {
   it('trata e-mail sem diferenciar maiúsculas', () => {
-    expect(normalizarLogin(' Ana@Exemplo.COM ')).toEqual({
-      tipo: 'email',
-      valor: 'ana@exemplo.com',
-    });
-  });
-
-  it('tira a máscara do CPF', () => {
-    expect(normalizarLogin('529.982.247-25')).toEqual({ tipo: 'cpf', valor: '52998224725' });
+    expect(normalizarLogin(' Ana@Exemplo.COM ')).toBe('ana@exemplo.com');
   });
 });
 

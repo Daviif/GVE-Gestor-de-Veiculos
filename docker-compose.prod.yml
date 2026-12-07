@@ -72,7 +72,6 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-gve}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-gve}
       SEED_ADMIN_NOME: ${SEED_ADMIN_NOME:-Administrador}
       SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
-      SEED_ADMIN_CPF: ${SEED_ADMIN_CPF:-}
       SEED_ADMIN_SENHA: ${SEED_ADMIN_SENHA:-}
     depends_on:
       db:

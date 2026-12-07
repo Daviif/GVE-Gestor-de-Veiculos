@@ -15,7 +15,6 @@ const DATA_FORA = somarDias(hojeEmSaoPaulo(), 8); // D+8, depois da janela
 interface OpcoesUsuario {
   nome?: string;
   email?: string;
-  cpf?: string;
   perfil?: 'SERVIDOR' | 'ADMINISTRADOR';
 }
 
@@ -25,7 +24,6 @@ async function entrarLogado(opcoes: OpcoesUsuario = {}) {
     data: {
       nome: opcoes.nome ?? 'Ana Servidora',
       email: opcoes.email ?? 'ana@gve.local',
-      cpf: opcoes.cpf ?? '11144477735',
       senhaHash: await gerarHashSenha(SENHA),
       perfil: opcoes.perfil ?? 'SERVIDOR',
       trocaSenhaObrigatoria: false,
@@ -312,7 +310,6 @@ describe('GET /reservas/minhas', () => {
       data: {
         nome: 'Outro',
         email: 'outro@gve.local',
-        cpf: '39053344705',
         senhaHash: 'x',
       },
     });
@@ -383,7 +380,7 @@ describe('POST /reservas/:id/cancelar', () => {
   it('o servidor não cancela a reserva de outro (403)', async () => {
     const { agente } = await entrarLogado();
     const outro = await prisma.usuario.create({
-      data: { nome: 'Outro', email: 'outro@gve.local', cpf: '39053344705', senhaHash: 'x' },
+      data: { nome: 'Outro', email: 'outro@gve.local', senhaHash: 'x' },
     });
     const reserva = await criarReservaDe(outro.id);
 
@@ -397,11 +394,10 @@ describe('POST /reservas/:id/cancelar', () => {
   it('o administrador cancela a reserva de outro, com motivo obrigatório', async () => {
     const { agente } = await entrarLogado({
       email: 'admin@gve.local',
-      cpf: '52998224725',
       perfil: 'ADMINISTRADOR',
     });
     const dono = await prisma.usuario.create({
-      data: { nome: 'Dono', email: 'dono@gve.local', cpf: '11144477735', senhaHash: 'x' },
+      data: { nome: 'Dono', email: 'dono@gve.local', senhaHash: 'x' },
     });
     const reserva = await criarReservaDe(dono.id);
 

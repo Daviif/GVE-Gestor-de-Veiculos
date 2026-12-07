@@ -68,8 +68,6 @@ model Usuario {
   id                    Int      @id @default(autoincrement())
   nome                  String   @db.VarChar(120)
   email                 String   @unique @db.VarChar(254)
-  /// Só os 11 dígitos, sem máscara.
-  cpf                   String   @unique @db.Char(11)
   /// Argon2id (RNF06).
   senhaHash             String   @map("senha_hash")
   perfil                Perfil   @default(SERVIDOR)
